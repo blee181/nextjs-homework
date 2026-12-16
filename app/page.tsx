@@ -98,22 +98,26 @@ export default async function Home({
         : "") +
       `Variation cue: ${Date.now()}. Return only the caption. No quotation marks, hashtags, explanations, or emojis.`;
 
-    // At runtime Vercel passes the OIDC token as a request header, not an env var.
+    // Prefer a Gemini API key. Otherwise use Vercel AI Gateway, whose OIDC token
+    // arrives as a request header at runtime, not as an env var.
+    const geminiKey = process.env.GEMINI_API_KEY;
     const token =
+      geminiKey ??
       process.env.AI_GATEWAY_API_KEY ??
       (await headers()).get("x-vercel-oidc-token") ??
       process.env.VERCEL_OIDC_TOKEN;
-    const models = [
-      "google/gemini-3.6-flash",
-      "google/gemini-2.5-flash-lite",
-      "anthropic/claude-haiku-5.5",
-    ];
+    const endpoint = geminiKey
+      ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      : "https://ai-gateway.vercel.sh/v1/chat/completions";
+    const models = geminiKey
+      ? ["gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"]
+      : ["google/gemini-3.6-flash", "google/gemini-2.5-flash-lite", "anthropic/claude-haiku-5.5"];
     let caption = "";
 
     if (token) {
       for (const model of models) {
         try {
-          const aiResponse = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+          const aiResponse = await fetch(endpoint, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
